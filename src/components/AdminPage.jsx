@@ -1,0 +1,367 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Lock,
+  LogOut,
+  RefreshCw,
+  Users,
+  Eye,
+  ShoppingCart,
+  PackageCheck,
+  AlertCircle,
+} from 'lucide-react';
+import { COMPANY } from '../data/siteContent';
+
+export default function AdminPage({ onNavigate }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [analytics, setAnalytics] = useState(null);
+
+  const loadAnalytics = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch('/api/admin/analytics', {
+        credentials: 'include',
+      });
+      if (res.status === 401) {
+        setAnalytics(null);
+        return;
+      }
+      if (!res.ok) {
+        throw new Error('Failed to fetch analytics');
+      }
+      const data = await res.json();
+      setAnalytics(data);
+    } catch {
+      setAnalytics(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setIsSubmitting(true);
+
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username, password }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAuthError(data.error || 'Login failed');
+        return;
+      }
+
+      setPassword('');
+      await loadAnalytics();
+    } catch {
+      setAuthError('Unable to reach the backend server.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch('/api/admin/logout', {
+      method: 'POST',
+      credentials: 'include',
+    }).catch(() => {});
+    setAnalytics(null);
+  };
+
+  const formatTime = (iso) => {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleString();
+    } catch {
+      return iso;
+    }
+  };
+
+  return (
+    <section className="relative min-h-[80vh] bg-[#0B1220] bg-tech-grid py-14 sm:py-20">
+      <div className="pointer-events-none absolute inset-0 bg-radial-glow" aria-hidden="true" />
+
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#111C30]/80 px-4 py-2 text-sm font-medium text-[#A8B3C7] transition-colors hover:border-[#3B82F6]/50 hover:text-[#F8FAFC]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to Website
+          </button>
+
+          {analytics && (
+            <div className="flex items-center gap-3">
+              <span className="rounded-lg border border-white/10 bg-[#111C30] px-3 py-1.5 text-xs text-[#A8B3C7]">
+                Storage: <strong className="text-[#22D3EE]">{analytics.storage}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={loadAnalytics}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#111C30] px-3.5 py-2 text-xs font-semibold text-[#F8FAFC] transition-colors hover:border-[#3B82F6]/50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Refresh
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 transition-colors hover:bg-rose-500/20"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                Sign Out
+              </button>
+            </div>
+          )}
+        </div>
+
+        {isLoading ? (
+          <div className="mt-16 flex justify-center">
+            <div className="rounded-2xl border border-white/10 bg-[#111C30]/80 px-8 py-6 text-sm text-[#A8B3C7]">
+              Checking admin session...
+            </div>
+          </div>
+        ) : !analytics ? (
+          /* Admin Login Form */
+          <div className="mx-auto mt-12 max-w-md rounded-3xl border border-white/10 bg-[#111C30]/90 p-7 shadow-card sm:p-9">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#3B82F6]/20 to-[#22D3EE]/15 text-[#22D3EE] border border-[#3B82F6]/30">
+                <Lock className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h1 className="font-display text-2xl font-bold text-[#F8FAFC]">Admin Login</h1>
+                <p className="text-xs text-[#A8B3C7]">{COMPANY.name} Analytics Portal</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleLogin} className="mt-6 space-y-4">
+              <div>
+                <label htmlFor="admin-username" className="block text-sm font-medium text-[#F8FAFC]">
+                  Username
+                </label>
+                <input
+                  id="admin-username"
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter admin username"
+                  className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#0B1220] px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="admin-password" className="block text-sm font-medium text-[#F8FAFC]">
+                  Password
+                </label>
+                <input
+                  id="admin-password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter admin password"
+                  className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#0B1220] px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+                />
+              </div>
+
+              {authError && (
+                <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#22D3EE] px-5 py-3 text-sm font-semibold text-[#0B1220] shadow-glow transition-all hover:brightness-110 disabled:opacity-60"
+              >
+                {isSubmitting ? 'Signing in...' : 'Sign In'}
+              </button>
+            </form>
+          </div>
+        ) : (
+          /* Authenticated Admin Dashboard */
+          <div className="mt-8 space-y-8">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-widest text-[#22D3EE]">
+                Admin Dashboard
+              </span>
+              <h1 className="mt-1 font-display text-3xl font-bold text-[#F8FAFC]">
+                Visitor &amp; Cart Analytics
+              </h1>
+              <p className="mt-1 text-sm text-[#A8B3C7]">
+                Signed in as <strong className="text-[#F8FAFC]">{analytics.admin}</strong>
+              </p>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-2xl border border-white/10 bg-[#111C30]/85 p-5">
+                <div className="flex items-center justify-between text-[#A8B3C7]">
+                  <span className="text-xs font-medium uppercase tracking-wider">Total Visits</span>
+                  <Eye className="h-4 w-4 text-[#3B82F6]" aria-hidden="true" />
+                </div>
+                <p className="mt-3 font-display text-3xl font-extrabold text-[#F8FAFC]">
+                  {analytics.summary.totalVisits}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#111C30]/85 p-5">
+                <div className="flex items-center justify-between text-[#A8B3C7]">
+                  <span className="text-xs font-medium uppercase tracking-wider">Unique Visitors</span>
+                  <Users className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
+                </div>
+                <p className="mt-3 font-display text-3xl font-extrabold text-[#F8FAFC]">
+                  {analytics.summary.uniqueVisitors}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#111C30]/85 p-5">
+                <div className="flex items-center justify-between text-[#A8B3C7]">
+                  <span className="text-xs font-medium uppercase tracking-wider">
+                    Members Added to Cart
+                  </span>
+                  <ShoppingCart className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
+                </div>
+                <p className="mt-3 font-display text-3xl font-extrabold text-[#F8FAFC]">
+                  {analytics.summary.uniqueCartMembers}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#111C30]/85 p-5">
+                <div className="flex items-center justify-between text-[#A8B3C7]">
+                  <span className="text-xs font-medium uppercase tracking-wider">
+                    Total Cart Additions
+                  </span>
+                  <PackageCheck className="h-4 w-4 text-[#3B82F6]" aria-hidden="true" />
+                </div>
+                <p className="mt-3 font-display text-3xl font-extrabold text-[#F8FAFC]">
+                  {analytics.summary.totalCartAdds}
+                </p>
+              </div>
+            </div>
+
+            {/* Popular Packages */}
+            <div className="rounded-2xl border border-white/10 bg-[#111C30]/80 p-6">
+              <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
+                Most Added Packages
+              </h2>
+              {analytics.topPackages.length === 0 ? (
+                <p className="mt-3 text-sm text-[#A8B3C7]">No cart additions recorded yet.</p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {analytics.topPackages.map((pkg) => (
+                    <div
+                      key={pkg.name}
+                      className="flex items-center justify-between rounded-xl border border-white/5 bg-[#0B1220]/70 px-4 py-3 text-sm"
+                    >
+                      <span className="font-medium text-[#F8FAFC]">{pkg.name}</span>
+                      <span className="rounded-lg bg-[#22D3EE]/15 px-2.5 py-1 text-xs font-bold text-[#22D3EE]">
+                        {pkg.count} add(s)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Recent Activity Tables */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* Recent Cart Events */}
+              <div className="rounded-2xl border border-white/10 bg-[#111C30]/80 p-6">
+                <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
+                  Recent Cart Activity
+                </h2>
+                {analytics.recentCartEvents.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#A8B3C7]">No cart events yet.</p>
+                ) : (
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 text-[#A8B3C7]">
+                          <th className="pb-2.5 pr-3 font-semibold">Package</th>
+                          <th className="pb-2.5 pr-3 font-semibold">Action</th>
+                          <th className="pb-2.5 font-semibold">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {analytics.recentCartEvents.map((ev, idx) => (
+                          <tr key={ev.id || idx}>
+                            <td className="py-2.5 pr-3 font-medium text-[#F8FAFC]">{ev.item_name}</td>
+                            <td className="py-2.5 pr-3">
+                              <span
+                                className={`rounded px-2 py-0.5 font-semibold ${
+                                  ev.action === 'add'
+                                    ? 'bg-[#22D3EE]/15 text-[#22D3EE]'
+                                    : 'bg-white/10 text-[#A8B3C7]'
+                                }`}
+                              >
+                                {ev.action}
+                              </span>
+                            </td>
+                            <td className="py-2.5 text-[#A8B3C7]">{formatTime(ev.created_at)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Recent Page Visits */}
+              <div className="rounded-2xl border border-white/10 bg-[#111C30]/80 p-6">
+                <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
+                  Recent Page Visits
+                </h2>
+                {analytics.recentVisits.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#A8B3C7]">No visits recorded yet.</p>
+                ) : (
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-white/10 text-[#A8B3C7]">
+                          <th className="pb-2.5 pr-3 font-semibold">Path</th>
+                          <th className="pb-2.5 pr-3 font-semibold">Session</th>
+                          <th className="pb-2.5 font-semibold">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {analytics.recentVisits.map((v, idx) => (
+                          <tr key={v.id || idx}>
+                            <td className="py-2.5 pr-3 font-mono text-[#22D3EE]">{v.path}</td>
+                            <td className="py-2.5 pr-3 font-mono text-[#A8B3C7]">
+                              {String(v.session_id).slice(0, 8)}…
+                            </td>
+                            <td className="py-2.5 text-[#A8B3C7]">{formatTime(v.created_at)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

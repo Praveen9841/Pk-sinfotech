@@ -157,3 +157,42 @@ export const WORK_PROCESS = [
     icon: 'Rocket',
   },
 ];
+
+export const SERVICE_PACKAGES = [
+  {
+    id: 'pkg-starter-website',
+    name: 'Starter Business Website',
+    category: 'Web Development',
+    priceLabel: 'Custom Quote',
+    description:
+      'Responsive multi-section company website with modern UI, SEO metadata, and mobile-first layout.',
+    features: ['Responsive Design', 'SEO Setup', 'Fast Static/Cloud Hosting Ready'],
+  },
+  {
+    id: 'pkg-custom-webapp',
+    name: 'Custom Web Application',
+    category: 'Software Engineering',
+    priceLabel: 'Custom Quote',
+    description:
+      'Full-featured web application tailored to your business workflows with clean API and database integration.',
+    features: ['Custom Frontend & Backend', 'Role-Based Access', 'Scalable Architecture'],
+  },
+  {
+    id: 'pkg-ui-ux-sprint',
+    name: 'UI/UX Design Package',
+    category: 'Product Design',
+    priceLabel: 'Custom Quote',
+    description:
+      'User-centred interface design, component library, and interactive prototypes built for clarity.',
+    features: ['Design System', 'Mobile & Desktop Screens', 'Usability Focus'],
+  },
+  {
+    id: 'pkg-automation-suite',
+    name: 'Digital Automation Setup',
+    category: 'Automation',
+    priceLabel: 'Custom Quote',
+    description:
+      'Streamline repetitive manual processes with practical digital workflows and system integrations.',
+    features: ['Workflow Mapping', 'API Integrations', 'Ongoing Guidance'],
+  },
+];

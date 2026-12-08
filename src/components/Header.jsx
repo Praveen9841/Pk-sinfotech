@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Menu, X, ArrowRight } from 'lucide-react';
+import { Menu, X, ArrowRight, ShoppingBag } from 'lucide-react';
 import { COMPANY, NAV_LINKS } from '../data/siteContent';
 
-export default function Header({ onNavigate }) {
+export default function Header({ onNavigate, cartCount = 0, onOpenCart }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -71,27 +71,59 @@ export default function Header({ onNavigate }) {
             ))}
           </ul>
 
-          <a
-            href="#contact"
-            onClick={(e) => handleNavClick(e, '#contact')}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#22D3EE] px-5 py-2.5 text-sm font-semibold text-[#0B1220] shadow-glow transition-all duration-200 hover:brightness-110 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
-          >
-            Let&apos;s Talk
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </a>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onOpenCart}
+              aria-label={`Open quote cart (${cartCount} items)`}
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#111C30] text-[#F8FAFC] transition-colors hover:border-[#22D3EE]/50 hover:text-[#22D3EE]"
+            >
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#22D3EE] px-1 text-[11px] font-bold text-[#0B1220]">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+
+            <a
+              href="#contact"
+              onClick={(e) => handleNavClick(e, '#contact')}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#22D3EE] px-5 py-2.5 text-sm font-semibold text-[#0B1220] shadow-glow transition-all duration-200 hover:brightness-110 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+            >
+              Let&apos;s Talk
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
         </nav>
 
-        {/* Mobile Menu Button */}
-        <button
-          type="button"
-          onClick={() => setIsMenuOpen((prev) => !prev)}
-          aria-expanded={isMenuOpen}
-          aria-controls="mobile-navigation"
-          aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#111C30] text-[#F8FAFC] transition-colors hover:border-[#3B82F6]/50 hover:text-[#22D3EE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] lg:hidden"
-        >
-          {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        {/* Mobile Cart & Menu Buttons */}
+        <div className="flex items-center gap-2.5 lg:hidden">
+          <button
+            type="button"
+            onClick={onOpenCart}
+            aria-label={`Open quote cart (${cartCount} items)`}
+            className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#111C30] text-[#F8FAFC] transition-colors hover:border-[#22D3EE]/50 hover:text-[#22D3EE]"
+          >
+            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#22D3EE] px-1 text-[11px] font-bold text-[#0B1220]">
+                {cartCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            aria-expanded={isMenuOpen}
+            aria-controls="mobile-navigation"
+            aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#111C30] text-[#F8FAFC] transition-colors hover:border-[#3B82F6]/50 hover:text-[#22D3EE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+          >
+            {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Navigation Drawer */}
