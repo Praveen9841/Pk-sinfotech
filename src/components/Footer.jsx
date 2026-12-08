@@ -1,8 +1,15 @@
 import { Mail } from 'lucide-react';
 import { COMPANY, NAV_LINKS, SERVICES } from '../data/siteContent';
 
-export default function Footer() {
+export default function Footer({ onNavigate }) {
   const currentYear = new Date().getFullYear();
+
+  const handleLinkClick = (e, target) => {
+    if (onNavigate) {
+      e.preventDefault();
+      onNavigate(target);
+    }
+  };
 
   return (
     <footer className="border-t border-white/10 bg-[#0B1220] pt-14 pb-10">
@@ -10,7 +17,11 @@ export default function Footer() {
         <div className="grid gap-10 md:grid-cols-12">
           {/* Brand Column */}
           <div className="md:col-span-5">
-            <a href="#home" className="inline-flex items-center gap-3">
+            <a
+              href="#home"
+              onClick={(e) => handleLinkClick(e, '/#home')}
+              className="inline-flex items-center gap-3"
+            >
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#3B82F6] to-[#22D3EE] p-[1px]">
                 <span className="flex h-full w-full items-center justify-center rounded-[11px] bg-[#0B1220] text-sm font-extrabold text-[#F8FAFC]">
                   PK
@@ -50,6 +61,7 @@ export default function Footer() {
                 <li key={link.href}>
                   <a
                     href={link.href}
+                    onClick={(e) => handleLinkClick(e, `/${link.href}`)}
                     className="text-sm text-[#A8B3C7] transition-colors hover:text-[#22D3EE]"
                   >
                     {link.label}
@@ -69,6 +81,7 @@ export default function Footer() {
                 <li key={service.id}>
                   <a
                     href="#services"
+                    onClick={(e) => handleLinkClick(e, '/#services')}
                     className="text-sm text-[#A8B3C7] transition-colors hover:text-[#22D3EE]"
                   >
                     {service.title}
@@ -83,7 +96,24 @@ export default function Footer() {
           <p>
             &copy; {currentYear} {COMPANY.name}. All rights reserved.
           </p>
-          <p>{COMPANY.tagline}</p>
+          <div className="flex flex-wrap items-center gap-5">
+            <a
+              href="/privacy"
+              onClick={(e) => handleLinkClick(e, '/privacy')}
+              className="transition-colors hover:text-[#22D3EE]"
+            >
+              Privacy Policy
+            </a>
+            <a
+              href="/terms"
+              onClick={(e) => handleLinkClick(e, '/terms')}
+              className="transition-colors hover:text-[#22D3EE]"
+            >
+              Terms of Service
+            </a>
+            <span className="hidden text-white/20 sm:inline">|</span>
+            <p>{COMPANY.tagline}</p>
+          </div>
         </div>
       </div>
     </footer>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import { COMPANY, NAV_LINKS } from '../data/siteContent';
 
-export default function Header() {
+export default function Header({ onNavigate }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -17,6 +17,14 @@ export default function Header() {
 
   const closeMenu = () => setIsMenuOpen(false);
 
+  const handleNavClick = (e, href) => {
+    if (onNavigate) {
+      e.preventDefault();
+      onNavigate(`/${href}`);
+    }
+    closeMenu();
+  };
+
   return (
     <header
       className={`sticky top-0 z-50 w-full transition-all duration-300 ${
@@ -29,7 +37,7 @@ export default function Header() {
         {/* Brand Logo */}
         <a
           href="#home"
-          onClick={closeMenu}
+          onClick={(e) => handleNavClick(e, '#home')}
           className="group flex items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded-lg"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#3B82F6] to-[#22D3EE] p-[1px] shadow-glow transition-transform duration-200 group-hover:scale-105">
@@ -54,6 +62,7 @@ export default function Header() {
               <li key={link.href}>
                 <a
                   href={link.href}
+                  onClick={(e) => handleNavClick(e, link.href)}
                   className="text-sm font-medium text-[#A8B3C7] transition-colors duration-200 hover:text-[#F8FAFC] focus:outline-none focus-visible:text-[#22D3EE]"
                 >
                   {link.label}
@@ -64,6 +73,7 @@ export default function Header() {
 
           <a
             href="#contact"
+            onClick={(e) => handleNavClick(e, '#contact')}
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#22D3EE] px-5 py-2.5 text-sm font-semibold text-[#0B1220] shadow-glow transition-all duration-200 hover:brightness-110 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
           >
             Let&apos;s Talk
@@ -96,7 +106,7 @@ export default function Header() {
               <a
                 key={link.href}
                 href={link.href}
-                onClick={closeMenu}
+                onClick={(e) => handleNavClick(e, link.href)}
                 className="rounded-xl px-4 py-3 text-base font-medium text-[#A8B3C7] transition-colors hover:bg-white/5 hover:text-[#F8FAFC]"
               >
                 {link.label}
@@ -104,7 +114,7 @@ export default function Header() {
             ))}
             <a
               href="#contact"
-              onClick={closeMenu}
+              onClick={(e) => handleNavClick(e, '#contact')}
               className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#22D3EE] px-5 py-3.5 text-base font-semibold text-[#0B1220] shadow-glow transition-all active:scale-[0.98]"
             >
               Let&apos;s Talk
