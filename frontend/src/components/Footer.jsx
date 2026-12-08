@@ -111,13 +111,6 @@ export default function Footer({ onNavigate }) {
             >
               Terms of Service
             </a>
-            <a
-              href="/admin"
-              onClick={(e) => handleLinkClick(e, '/admin')}
-              className="transition-colors hover:text-[#22D3EE]"
-            >
-              Admin
-            </a>
             <span className="hidden text-white/20 sm:inline">|</span>
             <p>{COMPANY.tagline}</p>
           </div>

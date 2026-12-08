@@ -6,6 +6,7 @@ import {
   RefreshCw,
   Users,
   Eye,
+  EyeOff,
   ShoppingCart,
   PackageCheck,
   AlertCircle,
@@ -15,6 +16,7 @@ import { COMPANY } from '../data/siteContent';
 export default function AdminPage({ onNavigate }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -170,15 +172,29 @@ export default function AdminPage({ onNavigate }) {
                 <label htmlFor="admin-password" className="block text-sm font-medium text-[#F8FAFC]">
                   Password
                 </label>
-                <input
-                  id="admin-password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter admin password"
-                  className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#0B1220] px-4 py-3 text-sm text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id="admin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter admin password"
+                    className="w-full rounded-xl border border-white/10 bg-[#0B1220] px-4 py-3 pr-11 text-sm text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-0 flex items-center px-3.5 text-[#A8B3C7] transition-colors hover:text-[#F8FAFC]"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               {authError && (
