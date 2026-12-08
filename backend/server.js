@@ -7,12 +7,12 @@ import {
   createSessionToken,
   getAdminFromRequest,
   safeCompare,
-} from './server/auth.js';
-import { getAnalyticsData, recordCartEvent, recordVisit } from './server/store.js';
+} from './auth.js';
+import { getAnalyticsData, recordCartEvent, recordVisit } from './store.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DIST_DIR = path.join(__dirname, 'dist');
+const DIST_DIR = path.resolve(__dirname, '../frontend/dist');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
