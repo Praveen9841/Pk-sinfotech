@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
 const COOKIE_NAME = 'pks_admin_session';
-const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hours
+const SESSION_TTL_SECONDS = 60 * 15; // 15 minutes
 
 function getSecret() {
   const secret = process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD;
