@@ -18,7 +18,6 @@ pnpm-debug.log*
 .env.local
 backend/.env
 backend/data/
-data/
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
