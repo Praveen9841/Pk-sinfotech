@@ -15,6 +15,14 @@ import {
   recordVisit,
   updateServiceRequestStatus,
 } from './store.js';
+import {
+  createStaff,
+  deleteStaff,
+  hasMongoConfig,
+  listStaff,
+  updateStaff,
+  verifyStaffLogin,
+} from './mongo.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -137,29 +145,41 @@ app.post('/api/service-requests', async (req, res) => {
   }
 });
 
-// Admin login
-app.post('/api/admin/login', (req, res) => {
+// Admin & Staff login
+app.post('/api/admin/login', async (req, res) => {
   try {
     const expectedUser = process.env.ADMIN_USERNAME;
     const expectedPass = process.env.ADMIN_PASSWORD;
 
-    if (!expectedUser || !expectedPass) {
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+
+    let authenticatedUser = null;
+    let role = 'admin';
+
+    if (expectedUser && expectedPass && safeCompare(username, expectedUser) && safeCompare(password, expectedPass)) {
+      authenticatedUser = username;
+      role = 'admin';
+    } else if (hasMongoConfig()) {
+      const staff = await verifyStaffLogin(username, password);
+      if (staff) {
+        authenticatedUser = staff.username;
+        role = staff.role;
+      }
+    } else if (!expectedUser || !expectedPass) {
       return res.status(500).json({
         error: 'ADMIN_USERNAME and ADMIN_PASSWORD environment variables are not configured on the server.',
       });
     }
 
-    const username = String(req.body?.username || '').trim();
-    const password = String(req.body?.password || '');
-
-    if (!safeCompare(username, expectedUser) || !safeCompare(password, expectedPass)) {
+    if (!authenticatedUser) {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
 
-    const token = createSessionToken(username);
+    const token = createSessionToken(authenticatedUser, role);
     const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.setHeader('Set-Cookie', buildSessionCookie(token, isHttps));
-    return res.json({ authenticated: true, username });
+    return res.json({ authenticated: true, username: authenticatedUser, role });
   } catch (err) {
     console.error('admin login error:', err.message);
     return res.status(500).json({ error: 'Authentication error' });
@@ -196,9 +216,21 @@ app.get('/api/admin/analytics', async (req, res) => {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count);
 
+    let staffList = [];
+    const mongoConnected = hasMongoConfig();
+    if (admin.role === 'admin' && mongoConnected) {
+      try {
+        staffList = await listStaff();
+      } catch (mongoErr) {
+        console.error('staff list error:', mongoErr.message);
+      }
+    }
+
     return res.json({
       admin: admin.sub,
+      role: admin.role || 'admin',
       storage,
+      mongoConnected,
       summary: {
         totalVisits: visits.length,
         uniqueVisitors: uniqueVisitorSessions.size,
@@ -210,6 +242,7 @@ app.get('/api/admin/analytics', async (req, res) => {
       recentVisits: visits.slice(0, 20),
       recentCartEvents: cartEvents.slice(0, 25),
       serviceRequests: serviceRequests.slice(0, 50),
+      staffList,
     });
   } catch (err) {
     console.error('admin analytics error:', err.message);
@@ -224,6 +257,9 @@ app.patch('/api/admin/service-requests/:id', async (req, res) => {
     if (!admin) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
+    if (admin.role !== 'admin') {
+      return res.status(403).json({ error: 'Read-only access: only admins can update status.' });
+    }
 
     const { id } = req.params;
     const status = String(req.body?.status || '').trim();
@@ -236,6 +272,80 @@ app.patch('/api/admin/service-requests/:id', async (req, res) => {
   } catch (err) {
     console.error('update service request error:', err.message);
     return res.status(500).json({ error: 'Failed to update status' });
+  }
+});
+
+// Staff Management (MongoDB) - Admin only
+app.get('/api/admin/staff', async (req, res) => {
+  try {
+    const admin = getAdminFromRequest(req);
+    if (!admin) return res.status(401).json({ error: 'Unauthorized' });
+    if (admin.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+    if (!hasMongoConfig()) return res.status(400).json({ error: 'MONGODB_URI is not configured.' });
+
+    const staff = await listStaff();
+    return res.json({ staff });
+  } catch (err) {
+    console.error('get staff error:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/staff', async (req, res) => {
+  try {
+    const admin = getAdminFromRequest(req);
+    if (!admin) return res.status(401).json({ error: 'Unauthorized' });
+    if (admin.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+    if (!hasMongoConfig()) return res.status(400).json({ error: 'MONGODB_URI is not configured.' });
+
+    const name = String(req.body?.name || '').trim();
+    const email = String(req.body?.email || '').trim();
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+    const role = req.body?.role === 'admin' ? 'admin' : 'viewer';
+    const department = String(req.body?.department || 'Operations').trim();
+
+    if (!name || !email || !username || password.length < 6) {
+      return res.status(400).json({
+        error: 'Name, email, username, and a password (min 6 chars) are required.',
+      });
+    }
+
+    const created = await createStaff({ name, email, username, password, role, department });
+    return res.status(201).json({ ok: true, staff: created });
+  } catch (err) {
+    console.error('create staff error:', err.message);
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch('/api/admin/staff/:id', async (req, res) => {
+  try {
+    const admin = getAdminFromRequest(req);
+    if (!admin) return res.status(401).json({ error: 'Unauthorized' });
+    if (admin.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+    if (!hasMongoConfig()) return res.status(400).json({ error: 'MONGODB_URI is not configured.' });
+
+    await updateStaff(req.params.id, req.body || {});
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('update staff error:', err.message);
+    return res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/staff/:id', async (req, res) => {
+  try {
+    const admin = getAdminFromRequest(req);
+    if (!admin) return res.status(401).json({ error: 'Unauthorized' });
+    if (admin.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+    if (!hasMongoConfig()) return res.status(400).json({ error: 'MONGODB_URI is not configured.' });
+
+    await deleteStaff(req.params.id);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('delete staff error:', err.message);
+    return res.status(400).json({ error: err.message });
   }
 });
 

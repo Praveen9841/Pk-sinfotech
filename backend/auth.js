@@ -15,10 +15,11 @@ function signPayload(payloadBase64, secret) {
   return crypto.createHmac('sha256', secret).update(payloadBase64).digest('base64url');
 }
 
-export function createSessionToken(username) {
+export function createSessionToken(username, role = 'admin') {
   const secret = getSecret();
   const payload = {
     sub: username,
+    role: role === 'viewer' ? 'viewer' : 'admin',
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
   const payloadBase64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

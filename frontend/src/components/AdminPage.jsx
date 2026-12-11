@@ -10,6 +10,9 @@ import {
   ShoppingCart,
   PackageCheck,
   ClipboardList,
+  UserPlus,
+  Trash2,
+  ShieldCheck,
   AlertCircle,
 } from 'lucide-react';
 import { COMPANY } from '../data/siteContent';
@@ -22,6 +25,16 @@ export default function AdminPage({ onNavigate }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [analytics, setAnalytics] = useState(null);
+  const [staffForm, setStaffForm] = useState({
+    name: '',
+    email: '',
+    username: '',
+    password: '',
+    role: 'viewer',
+    department: 'Operations',
+  });
+  const [staffError, setStaffError] = useState('');
+  const [isAddingStaff, setIsAddingStaff] = useState(false);
 
   const loadAnalytics = useCallback(async (showErrorOnFail = false) => {
     setIsLoading(true);
@@ -116,6 +129,56 @@ export default function AdminPage({ onNavigate }) {
     }
   };
 
+  const handleAddStaff = async (e) => {
+    e.preventDefault();
+    setStaffError('');
+    setIsAddingStaff(true);
+    try {
+      const res = await fetch('/api/admin/staff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(staffForm),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStaffError(data.error || 'Failed to add staff member.');
+        return;
+      }
+      setStaffForm({
+        name: '',
+        email: '',
+        username: '',
+        password: '',
+        role: 'viewer',
+        department: 'Operations',
+      });
+      await loadAnalytics(false);
+    } catch {
+      setStaffError('Network error adding staff member.');
+    } finally {
+      setIsAddingStaff(false);
+    }
+  };
+
+  const handleToggleStaffActive = async (member) => {
+    await fetch(`/api/admin/staff/${member.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ active: !member.active }),
+    }).catch(() => {});
+    await loadAnalytics(false);
+  };
+
+  const handleDeleteStaff = async (id) => {
+    await fetch(`/api/admin/staff/${id}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    }).catch(() => {});
+    await loadAnalytics(false);
+  };
+
   const formatTime = (iso) => {
     if (!iso) return '—';
     try {
@@ -141,9 +204,18 @@ export default function AdminPage({ onNavigate }) {
           </button>
 
           {analytics && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className="rounded-lg border border-white/10 bg-[#111C30] px-3 py-1.5 text-xs text-[#A8B3C7]">
-                Storage: <strong className="text-[#22D3EE]">{analytics.storage}</strong>
+                Role: <strong className="text-[#22D3EE]">{analytics.role || 'admin'}</strong>
+              </span>
+              <span className="rounded-lg border border-white/10 bg-[#111C30] px-3 py-1.5 text-xs text-[#A8B3C7]">
+                Orders DB: <strong className="text-[#22D3EE]">{analytics.storage}</strong>
+              </span>
+              <span className="rounded-lg border border-white/10 bg-[#111C30] px-3 py-1.5 text-xs text-[#A8B3C7]">
+                Staff DB:{' '}
+                <strong className={analytics.mongoConnected ? 'text-[#22D3EE]' : 'text-amber-400'}>
+                  {analytics.mongoConnected ? 'mongodb' : 'not set'}
+                </strong>
               </span>
               <button
                 type="button"
@@ -372,17 +444,23 @@ export default function AdminPage({ onNavigate }) {
                             {req.notes || '—'}
                           </td>
                           <td className="py-3 pr-4">
-                            <select
-                              value={req.status || 'pending'}
-                              onChange={(e) => handleStatusChange(req.id, e.target.value)}
-                              aria-label={`Status for ${req.request_code}`}
-                              className="rounded-lg border border-white/15 bg-[#0B1220] px-2.5 py-1.5 text-xs font-medium text-[#F8FAFC] focus:border-[#22D3EE] focus:outline-none"
-                            >
-                              <option value="pending">Pending</option>
-                              <option value="contacted">Contacted</option>
-                              <option value="in_progress">In Progress</option>
-                              <option value="completed">Completed</option>
-                            </select>
+                            {analytics.role === 'admin' ? (
+                              <select
+                                value={req.status || 'pending'}
+                                onChange={(e) => handleStatusChange(req.id, e.target.value)}
+                                aria-label={`Status for ${req.request_code}`}
+                                className="rounded-lg border border-white/15 bg-[#0B1220] px-2.5 py-1.5 text-xs font-medium text-[#F8FAFC] focus:border-[#22D3EE] focus:outline-none"
+                              >
+                                <option value="pending">Pending</option>
+                                <option value="contacted">Contacted</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="completed">Completed</option>
+                              </select>
+                            ) : (
+                              <span className="rounded-md border border-white/10 bg-[#0B1220] px-2.5 py-1 text-xs font-medium capitalize text-[#A8B3C7]">
+                                {(req.status || 'pending').replace('_', ' ')}
+                              </span>
+                            )}
                           </td>
                           <td className="py-3 text-[#A8B3C7] whitespace-nowrap">
                             {formatTime(req.created_at)}
@@ -394,6 +472,163 @@ export default function AdminPage({ onNavigate }) {
                 </div>
               )}
             </div>
+
+            {/* Staff Management (MongoDB) - Admin Only */}
+            {analytics.role === 'admin' && (
+              <div className="rounded-2xl border border-white/10 bg-[#111C30]/80 p-6">
+                <div className="flex items-center gap-2.5">
+                  <ShieldCheck className="h-5 w-5 text-[#22D3EE]" aria-hidden="true" />
+                  <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
+                    Staff Management (MongoDB)
+                  </h2>
+                </div>
+
+                {!analytics.mongoConnected ? (
+                  <p className="mt-3 text-sm text-[#A8B3C7]">
+                    Add <code className="text-[#22D3EE]">MONGODB_URI</code> in Render Environment
+                    Variables to create and manage staff accounts (including read-only{' '}
+                    <code className="text-[#22D3EE]">viewer</code> accounts for your team).
+                  </p>
+                ) : (
+                  <div className="mt-5 grid gap-6 lg:grid-cols-12">
+                    <form
+                      onSubmit={handleAddStaff}
+                      className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1220]/70 p-5 lg:col-span-5"
+                    >
+                      <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+                        <UserPlus className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
+                        Add Staff Member
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Full Name"
+                        value={staffForm.name}
+                        onChange={(e) => setStaffForm((p) => ({ ...p, name: e.target.value }))}
+                        className="w-full rounded-xl border border-white/10 bg-[#111C30] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none"
+                      />
+                      <input
+                        type="email"
+                        required
+                        placeholder="Email Address"
+                        value={staffForm.email}
+                        onChange={(e) => setStaffForm((p) => ({ ...p, email: e.target.value }))}
+                        className="w-full rounded-xl border border-white/10 bg-[#111C30] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Username"
+                          value={staffForm.username}
+                          onChange={(e) =>
+                            setStaffForm((p) => ({ ...p, username: e.target.value }))
+                          }
+                          className="w-full rounded-xl border border-white/10 bg-[#111C30] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none"
+                        />
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          placeholder="Password (min 6)"
+                          value={staffForm.password}
+                          onChange={(e) =>
+                            setStaffForm((p) => ({ ...p, password: e.target.value }))
+                          }
+                          className="w-full rounded-xl border border-white/10 bg-[#111C30] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <select
+                          value={staffForm.role}
+                          onChange={(e) => setStaffForm((p) => ({ ...p, role: e.target.value }))}
+                          className="w-full rounded-xl border border-white/10 bg-[#111C30] px-3 py-2 text-xs text-[#F8FAFC] focus:border-[#3B82F6] focus:outline-none"
+                        >
+                          <option value="viewer">Viewer (Read-Only)</option>
+                          <option value="admin">Admin (Full Access)</option>
+                        </select>
+                        <input
+                          type="text"
+                          placeholder="Department"
+                          value={staffForm.department}
+                          onChange={(e) =>
+                            setStaffForm((p) => ({ ...p, department: e.target.value }))
+                          }
+                          className="w-full rounded-xl border border-white/10 bg-[#111C30] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder-[#A8B3C7]/60 focus:border-[#3B82F6] focus:outline-none"
+                        />
+                      </div>
+                      {staffError && <p className="text-xs text-rose-400">{staffError}</p>}
+                      <button
+                        type="submit"
+                        disabled={isAddingStaff}
+                        className="w-full rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#22D3EE] px-4 py-2.5 text-xs font-semibold text-[#0B1220] hover:brightness-110 disabled:opacity-60"
+                      >
+                        {isAddingStaff ? 'Adding Staff...' : 'Create Staff Account'}
+                      </button>
+                    </form>
+
+                    <div className="overflow-x-auto lg:col-span-7">
+                      {!analytics.staffList || analytics.staffList.length === 0 ? (
+                        <p className="text-sm text-[#A8B3C7]">
+                          No staff accounts added in MongoDB yet.
+                        </p>
+                      ) : (
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-white/10 text-[#A8B3C7]">
+                              <th className="pb-2.5 pr-3 font-semibold">Staff</th>
+                              <th className="pb-2.5 pr-3 font-semibold">Role</th>
+                              <th className="pb-2.5 pr-3 font-semibold">Status</th>
+                              <th className="pb-2.5 font-semibold">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/5">
+                            {analytics.staffList.map((member) => (
+                              <tr key={member.id}>
+                                <td className="py-2.5 pr-3">
+                                  <div className="font-semibold text-[#F8FAFC]">{member.name}</div>
+                                  <div className="text-[#A8B3C7]">
+                                    @{member.username} • {member.department}
+                                  </div>
+                                </td>
+                                <td className="py-2.5 pr-3">
+                                  <span className="rounded bg-[#3B82F6]/15 px-2 py-0.5 font-semibold capitalize text-[#22D3EE]">
+                                    {member.role}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 pr-3">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleStaffActive(member)}
+                                    className={`rounded px-2 py-0.5 font-semibold ${
+                                      member.active
+                                        ? 'bg-emerald-500/15 text-emerald-300'
+                                        : 'bg-white/10 text-[#A8B3C7]'
+                                    }`}
+                                  >
+                                    {member.active ? 'Active' : 'Disabled'}
+                                  </button>
+                                </td>
+                                <td className="py-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteStaff(member.id)}
+                                    aria-label={`Delete ${member.name}`}
+                                    className="rounded p-1 text-[#A8B3C7] hover:bg-rose-500/15 hover:text-rose-400"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Popular Packages */}
             <div className="rounded-2xl border border-white/10 bg-[#111C30]/80 p-6">

@@ -45,3 +45,8 @@ create table if not exists public.service_requests (
 
 create index if not exists idx_service_requests_created_at on public.service_requests (created_at desc);
 alter table public.service_requests enable row level security;
+
+-- Grant full access on tables and sequences to service_role
+grant usage on schema public to service_role;
+grant all privileges on table public.page_visits, public.cart_events, public.service_requests to service_role;
+grant usage, select on all sequences in schema public to service_role;
