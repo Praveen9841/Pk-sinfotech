@@ -18,7 +18,7 @@ const CART_STORAGE_KEY = 'pks_quote_cart';
 
 function normalizePath(pathname) {
   const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/privacy' || clean === '/terms' || clean === '/admin') {
+  if (clean === '/privacy' || clean === '/terms' || clean === '/admin' || clean === '/staff') {
     return clean;
   }
   return '/';
@@ -48,7 +48,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (route !== '/admin') {
+    if (route !== '/admin' && route !== '/staff') {
       trackVisit(route);
     }
   }, [route]);
@@ -131,8 +131,8 @@ export default function App() {
           <LegalPage type="privacy" onNavigate={navigate} />
         ) : route === '/terms' ? (
           <LegalPage type="terms" onNavigate={navigate} />
-        ) : route === '/admin' ? (
-          <AdminPage onNavigate={navigate} />
+        ) : route === '/admin' || route === '/staff' ? (
+          <AdminPage onNavigate={navigate} route={route} />
         ) : (
           <>
             <Hero />

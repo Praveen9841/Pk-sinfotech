@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { COMPANY } from '../data/siteContent';
 
-export default function AdminPage({ onNavigate }) {
+export default function AdminPage({ onNavigate, route = '/admin' }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -55,6 +55,11 @@ export default function AdminPage({ onNavigate }) {
         return;
       }
       setAnalytics(data);
+      if (data.role === 'viewer' && window.location.pathname !== '/staff') {
+        onNavigate('/staff');
+      } else if (data.role === 'admin' && window.location.pathname === '/staff') {
+        onNavigate('/admin');
+      }
     } catch {
       if (showErrorOnFail) {
         setAuthError('Unable to load analytics from server.');
@@ -67,7 +72,7 @@ export default function AdminPage({ onNavigate }) {
 
   useEffect(() => {
     loadAnalytics(false);
-  }, [loadAnalytics]);
+  }, [loadAnalytics, onNavigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -188,6 +193,8 @@ export default function AdminPage({ onNavigate }) {
     }
   };
 
+  const isStaffRoute = route === '/staff';
+
   return (
     <section className="relative min-h-[80vh] bg-[#0B1220] bg-tech-grid py-14 sm:py-20">
       <div className="pointer-events-none absolute inset-0 bg-radial-glow" aria-hidden="true" />
@@ -251,8 +258,12 @@ export default function AdminPage({ onNavigate }) {
                 <Lock className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <h1 className="font-display text-2xl font-bold text-[#F8FAFC]">Admin Login</h1>
-                <p className="text-xs text-[#A8B3C7]">{COMPANY.name} Analytics Portal</p>
+                <h1 className="font-display text-2xl font-bold text-[#F8FAFC]">
+                  {isStaffRoute ? 'Staff Login' : 'Admin Login'}
+                </h1>
+                <p className="text-xs text-[#A8B3C7]">
+                  {COMPANY.name} {isStaffRoute ? 'Staff Portal' : 'Analytics Portal'}
+                </p>
               </div>
             </div>
 
@@ -322,7 +333,7 @@ export default function AdminPage({ onNavigate }) {
           <div className="mt-8 space-y-8">
             <div>
               <span className="text-xs font-semibold uppercase tracking-widest text-[#22D3EE]">
-                Admin Dashboard
+                {analytics.role === 'viewer' ? 'Staff Dashboard' : 'Admin Dashboard'}
               </span>
               <h1 className="mt-1 font-display text-3xl font-bold text-[#F8FAFC]">
                 Visitor &amp; Cart Analytics
