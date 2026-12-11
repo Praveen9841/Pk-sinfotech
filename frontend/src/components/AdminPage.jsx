@@ -9,6 +9,7 @@ import {
   EyeOff,
   ShoppingCart,
   PackageCheck,
+  ClipboardList,
   AlertCircle,
 } from 'lucide-react';
 import { COMPANY } from '../data/siteContent';
@@ -22,7 +23,7 @@ export default function AdminPage({ onNavigate }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [analytics, setAnalytics] = useState(null);
 
-  const loadAnalytics = useCallback(async () => {
+  const loadAnalytics = useCallback(async (showErrorOnFail = false) => {
     setIsLoading(true);
     try {
       const res = await fetch('/api/admin/analytics', {
@@ -32,12 +33,19 @@ export default function AdminPage({ onNavigate }) {
         setAnalytics(null);
         return;
       }
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error('Failed to fetch analytics');
+        if (showErrorOnFail) {
+          setAuthError(data.error || `Server error (${res.status}) loading analytics.`);
+        }
+        setAnalytics(null);
+        return;
       }
-      const data = await res.json();
       setAnalytics(data);
     } catch {
+      if (showErrorOnFail) {
+        setAuthError('Unable to load analytics from server.');
+      }
       setAnalytics(null);
     } finally {
       setIsLoading(false);
@@ -45,7 +53,7 @@ export default function AdminPage({ onNavigate }) {
   }, []);
 
   useEffect(() => {
-    loadAnalytics();
+    loadAnalytics(false);
   }, [loadAnalytics]);
 
   const handleLogin = async (e) => {
@@ -68,7 +76,7 @@ export default function AdminPage({ onNavigate }) {
       }
 
       setPassword('');
-      await loadAnalytics();
+      await loadAnalytics(true);
     } catch {
       setAuthError('Unable to reach the backend server.');
     } finally {
@@ -82,6 +90,30 @@ export default function AdminPage({ onNavigate }) {
       credentials: 'include',
     }).catch(() => {});
     setAnalytics(null);
+  };
+
+  const handleStatusChange = async (id, nextStatus) => {
+    try {
+      const res = await fetch(`/api/admin/service-requests/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) return;
+
+      setAnalytics((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          serviceRequests: (prev.serviceRequests || []).map((req) =>
+            req.id === id ? { ...req, status: nextStatus } : req
+          ),
+        };
+      });
+    } catch {
+      // Ignore transient network errors
+    }
   };
 
   const formatTime = (iso) => {
@@ -229,7 +261,7 @@ export default function AdminPage({ onNavigate }) {
             </div>
 
             {/* KPI Cards */}
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-2xl border border-white/10 bg-[#111C30]/85 p-5">
                 <div className="flex items-center justify-between text-[#A8B3C7]">
                   <span className="text-xs font-medium uppercase tracking-wider">Total Visits</span>
@@ -273,6 +305,94 @@ export default function AdminPage({ onNavigate }) {
                   {analytics.summary.totalCartAdds}
                 </p>
               </div>
+
+              <div className="rounded-2xl border border-[#22D3EE]/30 bg-[#111C30]/85 p-5">
+                <div className="flex items-center justify-between text-[#A8B3C7]">
+                  <span className="text-xs font-medium uppercase tracking-wider">
+                    Service Requests
+                  </span>
+                  <ClipboardList className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
+                </div>
+                <p className="mt-3 font-display text-3xl font-extrabold text-[#22D3EE]">
+                  {analytics.summary.totalServiceRequests ?? 0}
+                </p>
+              </div>
+            </div>
+
+            {/* Service Requests / Orders */}
+            <div className="rounded-2xl border border-white/10 bg-[#111C30]/80 p-6">
+              <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
+                Service Requests (Orders)
+              </h2>
+              {!analytics.serviceRequests || analytics.serviceRequests.length === 0 ? (
+                <p className="mt-3 text-sm text-[#A8B3C7]">
+                  No service requests submitted yet.
+                </p>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-[#A8B3C7]">
+                        <th className="pb-2.5 pr-4 font-semibold">Ref ID</th>
+                        <th className="pb-2.5 pr-4 font-semibold">Customer</th>
+                        <th className="pb-2.5 pr-4 font-semibold">Requested Services</th>
+                        <th className="pb-2.5 pr-4 font-semibold">Notes</th>
+                        <th className="pb-2.5 pr-4 font-semibold">Status</th>
+                        <th className="pb-2.5 font-semibold">Submitted</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {analytics.serviceRequests.map((req) => (
+                        <tr key={req.id} className="align-top">
+                          <td className="py-3 pr-4 font-mono font-semibold text-[#22D3EE]">
+                            {req.request_code}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <div className="font-semibold text-[#F8FAFC]">{req.customer_name}</div>
+                            <div className="text-[#A8B3C7]">{req.customer_email}</div>
+                            {(req.customer_phone || req.company_name) && (
+                              <div className="mt-0.5 text-[11px] text-[#A8B3C7]/80">
+                                {[req.company_name, req.customer_phone].filter(Boolean).join(' • ')}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <div className="flex flex-wrap gap-1.5">
+                              {(req.items || []).map((item, idx) => (
+                                <span
+                                  key={`${req.id}-${idx}`}
+                                  className="rounded-md border border-[#3B82F6]/30 bg-[#3B82F6]/10 px-2 py-0.5 text-[11px] font-medium text-[#F8FAFC]"
+                                >
+                                  {item.name}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4 max-w-[220px] text-[#A8B3C7]">
+                            {req.notes || '—'}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <select
+                              value={req.status || 'pending'}
+                              onChange={(e) => handleStatusChange(req.id, e.target.value)}
+                              aria-label={`Status for ${req.request_code}`}
+                              className="rounded-lg border border-white/15 bg-[#0B1220] px-2.5 py-1.5 text-xs font-medium text-[#F8FAFC] focus:border-[#22D3EE] focus:outline-none"
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="contacted">Contacted</option>
+                              <option value="in_progress">In Progress</option>
+                              <option value="completed">Completed</option>
+                            </select>
+                          </td>
+                          <td className="py-3 text-[#A8B3C7] whitespace-nowrap">
+                            {formatTime(req.created_at)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
             {/* Popular Packages */}

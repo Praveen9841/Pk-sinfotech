@@ -32,7 +32,7 @@ async function supabaseRequest(table, options = {}) {
     throw new Error(`Supabase ${table} error (${response.status}): ${text}`);
   }
 
-  if (options.method === 'POST') return null;
+  if (options.method === 'POST' || options.method === 'PATCH') return null;
   return response.json();
 }
 
@@ -43,9 +43,10 @@ async function readLocalStore() {
     return {
       page_visits: Array.isArray(parsed.page_visits) ? parsed.page_visits : [],
       cart_events: Array.isArray(parsed.cart_events) ? parsed.cart_events : [],
+      service_requests: Array.isArray(parsed.service_requests) ? parsed.service_requests : [],
     };
   } catch {
-    return { page_visits: [], cart_events: [] };
+    return { page_visits: [], cart_events: [], service_requests: [] };
   }
 }
 
@@ -94,24 +95,67 @@ export async function recordCartEvent(event) {
   await writeLocalStore(store);
 }
 
+export async function createServiceRequest(requestData) {
+  if (hasSupabaseConfig()) {
+    await supabaseRequest('service_requests', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: requestData,
+    });
+    return;
+  }
+
+  const store = await readLocalStore();
+  store.service_requests.unshift({
+    id: Date.now(),
+    ...requestData,
+    created_at: new Date().toISOString(),
+  });
+  store.service_requests = store.service_requests.slice(0, 1000);
+  await writeLocalStore(store);
+}
+
+export async function updateServiceRequestStatus(id, status) {
+  if (hasSupabaseConfig()) {
+    await supabaseRequest('service_requests', {
+      method: 'PATCH',
+      query: `id=eq.${encodeURIComponent(id)}`,
+      prefer: 'return=minimal',
+      body: { status },
+    });
+    return;
+  }
+
+  const store = await readLocalStore();
+  const numericId = Number(id);
+  store.service_requests = store.service_requests.map((req) =>
+    req.id === numericId ? { ...req, status } : req
+  );
+  await writeLocalStore(store);
+}
+
 export async function getAnalyticsData() {
   if (hasSupabaseConfig()) {
-    const [visits, cartEvents] = await Promise.all([
+    const [visits, cartEvents, serviceRequests] = await Promise.all([
       supabaseRequest('page_visits', {
         query: 'select=id,path,session_id,referrer,created_at&order=created_at.desc&limit=1000',
       }),
       supabaseRequest('cart_events', {
         query: 'select=id,session_id,item_id,item_name,price_label,action,created_at&order=created_at.desc&limit=1000',
       }),
+      supabaseRequest('service_requests', {
+        query: 'select=id,request_code,customer_name,customer_email,customer_phone,company_name,notes,items,status,created_at&order=created_at.desc&limit=200',
+      }),
     ]);
 
-    return { visits, cartEvents, storage: 'supabase' };
+    return { visits, cartEvents, serviceRequests, storage: 'supabase' };
   }
 
   const store = await readLocalStore();
   return {
     visits: store.page_visits,
     cartEvents: store.cart_events,
+    serviceRequests: store.service_requests,
     storage: 'local-json',
   };
 }

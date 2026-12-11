@@ -25,6 +25,23 @@ create table if not exists public.cart_events (
 create index if not exists idx_cart_events_created_at on public.cart_events (created_at desc);
 create index if not exists idx_cart_events_session_id on public.cart_events (session_id);
 
--- Lock down direct public access; only Vercel serverless functions with service_role key write/read
+-- Lock down direct public access; only backend server with service_role key writes/reads
 alter table public.page_visits enable row level security;
 alter table public.cart_events enable row level security;
+
+create table if not exists public.service_requests (
+  id bigint generated always as identity primary key,
+  request_code text not null,
+  customer_name text not null,
+  customer_email text not null,
+  customer_phone text,
+  company_name text,
+  notes text,
+  items jsonb not null default '[]'::jsonb,
+  status text not null default 'pending' check (status in ('pending', 'contacted', 'in_progress', 'completed')),
+  session_id text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_service_requests_created_at on public.service_requests (created_at desc);
+alter table public.service_requests enable row level security;

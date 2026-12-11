@@ -8,7 +8,13 @@ import {
   getAdminFromRequest,
   safeCompare,
 } from './auth.js';
-import { getAnalyticsData, recordCartEvent, recordVisit } from './store.js';
+import {
+  createServiceRequest,
+  getAnalyticsData,
+  recordCartEvent,
+  recordVisit,
+  updateServiceRequestStatus,
+} from './store.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,6 +23,8 @@ const DIST_DIR = path.resolve(__dirname, '../frontend/dist');
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
 const ALLOWED_CART_ACTIONS = new Set(['add', 'remove', 'clear']);
+const ALLOWED_REQUEST_STATUSES = new Set(['pending', 'contacted', 'in_progress', 'completed']);
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '100kb' }));
@@ -80,6 +88,55 @@ app.post('/api/cart-event', async (req, res) => {
   }
 });
 
+// Submit e-commerce-style service request from cart
+app.post('/api/service-requests', async (req, res) => {
+  try {
+    const customerName = String(req.body?.customerName || '').trim().slice(0, 120);
+    const customerEmail = String(req.body?.customerEmail || '').trim().slice(0, 150);
+    const customerPhone = String(req.body?.customerPhone || '').trim().slice(0, 40);
+    const companyName = String(req.body?.companyName || '').trim().slice(0, 120);
+    const notes = String(req.body?.notes || '').trim().slice(0, 1000);
+    const sessionId = String(req.body?.sessionId || '').trim().slice(0, 100);
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+
+    if (!customerName || customerName.length < 2) {
+      return res.status(400).json({ error: 'Please enter your name.' });
+    }
+    if (!customerEmail || !EMAIL_REGEX.test(customerEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    if (rawItems.length === 0) {
+      return res.status(400).json({ error: 'Please select at least one service package.' });
+    }
+
+    const items = rawItems.slice(0, 20).map((item) => ({
+      id: String(item.id || '').slice(0, 100),
+      name: String(item.name || '').slice(0, 150),
+      category: String(item.category || '').slice(0, 80),
+      priceLabel: String(item.priceLabel || '').slice(0, 80),
+    }));
+
+    const requestCode = `PKS-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    await createServiceRequest({
+      request_code: requestCode,
+      customer_name: customerName,
+      customer_email: customerEmail,
+      customer_phone: customerPhone || null,
+      company_name: companyName || null,
+      notes: notes || null,
+      items,
+      status: 'pending',
+      session_id: sessionId || null,
+    });
+
+    return res.status(201).json({ ok: true, requestCode });
+  } catch (err) {
+    console.error('service-requests error:', err.message);
+    return res.status(500).json({ error: 'Failed to submit service request' });
+  }
+});
+
 // Admin login
 app.post('/api/admin/login', (req, res) => {
   try {
@@ -124,7 +181,7 @@ app.get('/api/admin/analytics', async (req, res) => {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const { visits, cartEvents, storage } = await getAnalyticsData();
+    const { visits, cartEvents, serviceRequests = [], storage } = await getAnalyticsData();
 
     const uniqueVisitorSessions = new Set(visits.map((v) => v.session_id));
     const addEvents = cartEvents.filter((e) => e.action === 'add');
@@ -147,14 +204,38 @@ app.get('/api/admin/analytics', async (req, res) => {
         uniqueVisitors: uniqueVisitorSessions.size,
         totalCartAdds: addEvents.length,
         uniqueCartMembers: uniqueCartMembers.size,
+        totalServiceRequests: serviceRequests.length,
       },
       topPackages,
       recentVisits: visits.slice(0, 20),
       recentCartEvents: cartEvents.slice(0, 25),
+      serviceRequests: serviceRequests.slice(0, 50),
     });
   } catch (err) {
     console.error('admin analytics error:', err.message);
-    return res.status(500).json({ error: 'Failed to load analytics' });
+    return res.status(500).json({ error: `Failed to load analytics: ${err.message}` });
+  }
+});
+
+// Admin update service request status
+app.patch('/api/admin/service-requests/:id', async (req, res) => {
+  try {
+    const admin = getAdminFromRequest(req);
+    if (!admin) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { id } = req.params;
+    const status = String(req.body?.status || '').trim();
+    if (!id || !ALLOWED_REQUEST_STATUSES.has(status)) {
+      return res.status(400).json({ error: 'Invalid request status' });
+    }
+
+    await updateServiceRequestStatus(id, status);
+    return res.json({ ok: true, id, status });
+  } catch (err) {
+    console.error('update service request error:', err.message);
+    return res.status(500).json({ error: 'Failed to update status' });
   }
 });
 
