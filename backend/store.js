@@ -7,25 +7,51 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'analytics.json');
 
+function getSupabaseConfig() {
+  let baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/^['"]|['"]$/g, '');
+  const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
+
+  if (!baseUrl || !serviceKey) return null;
+  if (!/^https?:\/\//i.test(baseUrl)) {
+    baseUrl = `https://${baseUrl}`;
+  }
+
+  return {
+    baseUrl: baseUrl.replace(/\/+$/, '').replace(/\/rest\/v1$/i, ''),
+    serviceKey,
+  };
+}
+
 function hasSupabaseConfig() {
-  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return Boolean(getSupabaseConfig());
 }
 
 async function supabaseRequest(table, options = {}) {
-  const baseUrl = process.env.SUPABASE_URL.replace(/\/+$/, '');
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const config = getSupabaseConfig();
+  if (!config) {
+    throw new Error('Supabase credentials are missing.');
+  }
+  const { baseUrl, serviceKey } = config;
   const query = options.query ? `?${options.query}` : '';
 
-  const response = await fetch(`${baseUrl}/rest/v1/${table}${query}`, {
-    method: options.method || 'GET',
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json',
-      ...(options.prefer ? { Prefer: options.prefer } : {}),
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${baseUrl}/rest/v1/${table}${query}`, {
+      method: options.method || 'GET',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        ...(options.prefer ? { Prefer: options.prefer } : {}),
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (err) {
+    const detail = err?.cause?.code || err?.cause?.message || err.message;
+    throw new Error(`Network error reaching Supabase (${baseUrl}): ${detail}`);
+  }
 
   if (!response.ok) {
     const text = await response.text();
